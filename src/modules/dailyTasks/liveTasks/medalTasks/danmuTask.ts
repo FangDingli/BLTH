@@ -157,6 +157,9 @@ class DanmuTask extends MedalModule {
       const danmuText = this.config.danmuList[danmuIndexRef.value++ % this.config.danmuList.length]
       // 新增表情包判断
       const sendResult = await emoticonHelper.executeSend(
+        medal.anchor_info.nick_name,
+        medal.uinfo_medal.name,
+        medal.medal.uid,
         medal.room_info.room_id,
         danmuText,
         async (fallbackText) => await this.sendDanmu(medal, fallbackText),
