@@ -5,6 +5,7 @@ import MedalModule from '@/modules/dailyTasks/liveTasks/medalTasks/MedalModule'
 import type { LiveData } from '@/library/bili-api/data'
 import { sleep } from '@/library/utils'
 import type { BatchExecutionResult, GroupedMedals, AfterExecutionAction } from './types'
+import { emoticonHelper } from './emoticonHelper'
 
 class DanmuTask extends MedalModule {
   config = this.medalTasksConfig.danmu
@@ -154,7 +155,13 @@ class DanmuTask extends MedalModule {
       }
 
       const danmuText = this.config.danmuList[danmuIndexRef.value++ % this.config.danmuList.length]
-      if (await this.sendDanmu(medal, danmuText)) {
+      // 新增表情包判断
+      const sendResult = await emoticonHelper.executeSend(
+        medal.room_info.room_id,
+        danmuText,
+        async (fallbackText) => await this.sendDanmu(medal, fallbackText),
+      )
+      if (sendResult) {
         hasSuccessfulDanmu = true
       } else {
         if (++failedCount > MedalModule.DANMU_RETRY_LIMIT) {
@@ -163,6 +170,16 @@ class DanmuTask extends MedalModule {
         }
         remaining += 1
       }
+
+      /* if (await this.sendDanmu(medal, danmuText)) {
+        hasSuccessfulDanmu = true
+      } else {
+        if (++failedCount > MedalModule.DANMU_RETRY_LIMIT) {
+          this.logger.warn(`当前直播间（${medal.room_info.room_id}）弹幕发送失败次数过多，跳过`)
+          break
+        }
+        remaining += 1
+      } */
 
       if (j < remaining - 1) {
         await sleep(MedalModule.SEND_DANMU_DYNAMIC_INTERVAL)
