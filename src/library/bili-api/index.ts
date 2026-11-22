@@ -76,6 +76,30 @@ const BAPI: BapiMethods = {
         },
       )
     },
+    // 发送表情包
+    sendEmoticonMsg: (msg, roomid, color = 16772431) => {
+      const bili_jct = useBiliStore().cookies!.bili_jct
+      return request.live.post(
+        '/msg/send',
+        packFormData({
+          bubble: 0,
+          msg, // 表情代码
+          color,
+          mode: 1,
+          dm_type: 1, // 弹幕类型为表情包
+          emoticonOptions: '{"dm_type":1}',
+          data_extend: '{"trackid":"-99998"}',
+          fontsize: 25,
+          rnd: ts(),
+          roomid,
+          csrf: bili_jct,
+          csrf_token: bili_jct,
+        }),
+        {
+          params: wbiSign({ web_location: '444.8' }), // 使用与普通弹幕一致的位置标识进行加密
+        },
+      )
+    },
     likeReport: (room_id, anchor_id, click_time = 1, web_location = '444.8') => {
       const biliStore = useBiliStore()
       const bili_jct = biliStore.cookies!.bili_jct
