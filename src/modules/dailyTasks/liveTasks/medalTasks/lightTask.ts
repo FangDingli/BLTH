@@ -5,6 +5,7 @@ import type { ModuleStatusTypes } from '@/types'
 import MedalModule from '@/modules/dailyTasks/liveTasks/medalTasks/MedalModule'
 import type { LiveData } from '@/library/bili-api/data'
 import type { GroupedMedals } from './types'
+import { emoticonHelper } from '@/extensions/emoticon'
 
 class LightTask extends MedalModule {
   config = this.medalTasksConfig.light
@@ -209,7 +210,11 @@ class LightTask extends MedalModule {
         const danmuText =
           this.config.danmuList[danmuIndexRef.value++ % this.config.danmuList.length]
 
-        if (!(await this.sendDanmu(medal, danmuText))) {
+        if (
+          !(await emoticonHelper.sendForTask('light', medal, danmuText, (fallbackText) =>
+            this.sendDanmu(medal, fallbackText),
+          ))
+        ) {
           if (++failedCount > MedalModule.DANMU_RETRY_LIMIT) {
             this.logger.warn(`当前直播间（${medal.room_info.room_id}）弹幕发送失败次数过多，跳过`)
             if (i < medals.length - 1) await sleep(MedalModule.SEND_DANMU_DYNAMIC_INTERVAL)

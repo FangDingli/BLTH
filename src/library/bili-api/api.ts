@@ -33,11 +33,6 @@ interface BapiMethods {
       data_extend?: string,
       web_location?: string,
     ) => Promise<Live.SendMsg>
-    sendEmoticonMsg: (
-      msg: string, // emoticon_unique
-      roomid: number,
-      color?: number,
-    ) => Promise<Live.SendMsg>
     likeReport: (
       room_id: number,
       anchor_id: number,

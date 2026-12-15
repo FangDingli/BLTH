@@ -17,7 +17,14 @@ export default defineConfigWithVueTs(
     files: ['**/*.{vue,ts,mts,tsx}'],
   },
 
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
+  globalIgnores([
+    '**/dist/**',
+    '**/dist-ssr/**',
+    '**/coverage/**',
+    'src/components/**',
+    'src/App.vue',
+    'src/types/vue.d.ts',
+  ]),
   includeIgnoreFile(gitignorePath, 'Imported .gitignore patterns'),
 
   ...pluginVue.configs['flat/essential'],

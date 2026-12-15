@@ -5,7 +5,7 @@ import MedalModule from '@/modules/dailyTasks/liveTasks/medalTasks/MedalModule'
 import type { LiveData } from '@/library/bili-api/data'
 import { sleep } from '@/library/utils'
 import type { BatchExecutionResult, GroupedMedals, AfterExecutionAction } from './types'
-import { emoticonHelper } from './emoticonHelper'
+import { emoticonHelper } from '@/extensions/emoticon'
 
 class DanmuTask extends MedalModule {
   config = this.medalTasksConfig.danmu
@@ -155,14 +155,11 @@ class DanmuTask extends MedalModule {
       }
 
       const danmuText = this.config.danmuList[danmuIndexRef.value++ % this.config.danmuList.length]
-      // 优先发送表情包，没有可用表情包时回退为普通弹幕
-      const sendResult = await emoticonHelper.executeSend(
-        medal.anchor_info.nick_name,
-        medal.uinfo_medal.name,
-        medal.medal.uid,
-        medal.room_info.room_id,
+      const sendResult = await emoticonHelper.sendForTask(
+        'danmu',
+        medal,
         danmuText,
-        async (fallbackText) => await this.sendDanmu(medal, fallbackText),
+        (fallbackText) => this.sendDanmu(medal, fallbackText),
       )
       if (sendResult) {
         hasSuccessfulDanmu = true

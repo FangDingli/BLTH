@@ -1,14 +1,13 @@
 import { createApp } from 'vue'
-import App from './App.vue'
-import ElementPlus from 'element-plus'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { createPinia } from 'pinia'
-import 'element-plus/dist/index.css'
+import App from './ui/App.vue'
+import './ui/theme/elementPlus'
 import './assets/css/element-dark-css-vars.css'
-import { useCacheStore, useModuleStore } from './stores'
-import { dce, isTargetFrame } from './library/dom'
-import * as MyIconsVue from './components/icons'
 import './assets/css/base.css'
+import './ui/styles/theme.css'
+import { useCacheStore, useModuleStore } from './stores'
+import { useExtStore } from './extensions/extStore'
+import { dce, isTargetFrame } from './library/dom'
 import Logger from './library/logger'
 import { waitForMoment } from './library/utils'
 
@@ -20,6 +19,7 @@ const pinia = createPinia()
 
 const cacheStore = useCacheStore(pinia)
 const moduleStore = useModuleStore(pinia)
+useExtStore(pinia)
 
 cacheStore.checkCurrentScriptType()
 logger.log('当前脚本的类型为', cacheStore.currentScriptType)
@@ -35,16 +35,7 @@ await waitForMoment('document-body')
 if (isTargetFrame()) {
   const app = createApp(App)
 
-  app.use(ElementPlus)
   app.use(pinia)
-
-  for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-    app.component(key, component)
-  }
-
-  for (const [key, component] of Object.entries(MyIconsVue)) {
-    app.component(key, component)
-  }
 
   moduleStore.loadModules('yes')
 
@@ -52,6 +43,7 @@ if (isTargetFrame()) {
 
   const div = dce('div')
   div.id = 'BLTH'
+  div.className = 'blth-root'
   document.body.append(div)
   app.mount(div)
 }

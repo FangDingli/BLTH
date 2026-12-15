@@ -1,16 +1,16 @@
 {
   "extends": "@vue/tsconfig/tsconfig.dom.json",
   "include": ["env.d.ts", "src/**/*", "src/**/*.vue"],
-  "exclude": ["src/**/__tests__/*"],
+  "exclude": ["src/**/__tests__/*", "src/components/**/*", "src/App.vue", "src/types/vue.d.ts"],
   "compilerOptions": {
     // Extra safety for array and object lookups, but may have false positives.
     "noUncheckedIndexedAccess": false,
 
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "lodash": ["./src/shims/lodash.ts"]
     },
 
-    "types": ["element-plus/global"],
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.

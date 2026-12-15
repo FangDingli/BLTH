@@ -1,5 +1,6 @@
 /** @type {import('stylelint').Config} */
 export default {
+  ignoreFiles: ['src/components/**', 'src/App.vue', 'src/assets/css/element-dark-css-vars.css'],
   extends: [
     'stylelint-config-standard',
     'stylelint-config-recommended-vue',

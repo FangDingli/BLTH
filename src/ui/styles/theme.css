@@ -1,0 +1,145 @@
+/* BLTH 控制面板布局样式（直接复用 Element Plus 语义变量，自动跟随 B 站明/暗色主题） */
+
+.blth-root {
+  font-family:
+    -apple-system, blinkmacsystemfont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
+}
+
+.blth-root *,
+.blth-root *::before,
+.blth-root *::after,
+.blth-dialog *,
+.blth-dialog *::before,
+.blth-dialog *::after {
+  box-sizing: border-box;
+}
+
+/* 兼容帮助弹窗内由上游 helpInfo 渲染的列表 */
+.blth-help-body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--el-text-color-primary);
+}
+
+.blth-help-body ul,
+.blth-help-body ol {
+  padding-left: 1.4em;
+  margin: 6px 0;
+}
+
+.blth-help-body ul {
+  list-style: disc;
+}
+
+.blth-help-body ol {
+  list-style: decimal;
+}
+
+.blth-help-body p,
+.blth-help-body div {
+  margin: 4px 0;
+}
+
+/* 细滚动条 */
+.blth-root ::-webkit-scrollbar,
+.blth-dialog ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.blth-root ::-webkit-scrollbar-thumb,
+.blth-dialog ::-webkit-scrollbar-thumb {
+  background-color: var(--el-border-color-darker);
+  border-radius: 3px;
+}
+
+.blth-root ::-webkit-scrollbar-track,
+.blth-dialog ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 通用页面布局辅助类 */
+.blth-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background-color: var(--el-bg-color-overlay);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
+
+.blth-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.blth-sub-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 14px;
+  margin-left: 8px;
+  border-left: 2px solid var(--el-border-color-lighter);
+}
+
+.blth-link {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+
+.blth-link:hover {
+  text-decoration: underline;
+}
+
+.blth-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+/* 适配实验室的“屏幕适配”功能 */
+html[lab-style*='adaptive'] {
+  @media screen and (width >= 1930px) {
+    .blth-panel {
+      zoom: calc(15 / 16);
+    }
+  }
+
+  @media screen and (width >= 2058px) {
+    .blth-panel {
+      zoom: calc(3 / 4);
+    }
+  }
+
+  @media screen and (width >= 2570px) {
+    .blth-panel {
+      zoom: calc(2 / 3);
+    }
+  }
+
+  @media screen and (width >= 3210px) {
+    .blth-panel {
+      zoom: calc(1 / 2);
+    }
+  }
+
+  @media screen and (width >= 3850px) {
+    .blth-panel {
+      zoom: calc(15 / 32);
+    }
+  }
+}
