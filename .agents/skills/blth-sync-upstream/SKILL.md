@@ -54,12 +54,14 @@ Git 远端约定：
 
 ### 3. 同步 `classic` 分支（原版界面 + 表情包版）
 
-1. 切换到 `classic` 并合并上游：`git checkout classic && git merge origin/master`。
+1. 先检查 `git worktree list`：
+   - **若已挂载同级 worktree（如 `../BLTH-classic`）**：直接进入该目录执行 `git merge origin/master`，无需在主目录切分支或重装依赖；
+   - **若未挂载 worktree**：在主目录执行 `git checkout classic && git merge origin/master`，并执行 `npm install` 同步 `classic` 依赖。
 2. 如 `master` 上对 `src/extensions/` 有修复或改进，一并同步到 `classic`（`git checkout master -- src/extensions`）。
 3. 解决 `src/components/LiveTasks.vue`（如有冲突），保留「点亮熄灭勋章」和「发弹幕」两个任务的「弹幕模式」`el-select` 控件；确认 `src/main.ts` 调用了 `useExtStore(pinia)`。
 4. 确认 `vite.config.ts` 维持原版 `externalGlobals` / `externalResource`，同时公开版无 `@updateURL`/`@downloadURL`、`build:upstream` 的 `@match` 为 `['*://live.bilibili.com/3783846*']`。
-5. **切换依赖并全套验证**：
-   - 执行 `npm ci`（因为 `classic` 依赖集合与 `master` 不同）。
+5. **全套验证**：
+   - 若上游更新了 `package.json` 依赖则执行 `npm install`（或 `npm ci`）。
    - 依次通过：
      - `npm run lint:check`
      - `npm run format:check`
@@ -70,7 +72,8 @@ Git 远端约定：
 
 ### 4. 收尾与发布提醒
 
-- 切回 `master` 并运行 `npm ci`（让本地工作区默认回到 `master` 就绪状态），按需提醒用户：
+- 若使用单目录切换方式，请切回 `master` 并运行 `npm install` 让主目录保持 `master` 就绪状态；若使用双 worktree，两目录的 `dist/bilibili-live-tasks-helper.user.js` 已分别对应两个版本，互不覆盖。
+- 按需提醒用户：
   - 公开上传 GreasyFork 请使用**未压缩**的 `dist/bilibili-live-tasks-helper.user.js`（不可上传 `.min.user.js`）；
   - 个人自用接收原作者发版提醒请执行 `npm run build:upstream`。
 - 除非用户明确要求，不要自动 `git push`。

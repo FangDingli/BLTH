@@ -84,4 +84,4 @@ npm run preview       # 打开提供编译产物安装链接的本地预览网�
 - **禁止在 `src/main.ts` 使用顶层 `await`**：`master` 分支按需打包 `element-plus` 时 Vite/Rolldown 会将入口包进同步 `__commonJSMin` 包装器，必须保持 `async function bootstrap()` 包裹 `await waitForMoment(...)`；
 - **禁止给 `ElDialog` 硬编码 `:z-index`**：否则会导致弹窗内 `ElSelect` 下拉弹层被压在遮罩下方；弹窗内 `ElSelect` 建议保留 `:teleported="false"`；
 - **检查上游新增的 `lodash` 方法**：若上游新提交在 `src/modules/`、`src/library/`、`src/stores/` 中调用了新的 `_.xxx` 方法，须同步补齐到 `src/shims/lodash.ts`；
-- **切换 `master` 与 `classic` 分支后必须同步依赖**：两分支 `package.json` 依赖集合不同，切换分支构建前先执行 `npm ci`。
+- **双 worktree 并行目录约定**：本地优先使用同级 Git worktree 同时维护两分支（主目录 `master` + 同级目录 `../BLTH-classic` 对应 `classic`），各自保留独立的 `node_modules` 与 `dist/`，无需切分支重装依赖；若新环境中未挂载 worktree，切换 `master` 与 `classic` 后需先执行 `npm install`（或 `npm ci`）。
