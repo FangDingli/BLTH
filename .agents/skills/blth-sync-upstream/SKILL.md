@@ -73,7 +73,9 @@ Git 远端约定：
 ### 4. 收尾与发布提醒
 
 - 若使用单目录切换方式，请切回 `master` 并运行 `npm install` 让主目录保持 `master` 就绪状态；若使用双 worktree，两目录的 `dist/bilibili-live-tasks-helper.user.js` 已分别对应两个版本，互不覆盖。
+- 两个分支的 `dist/` 均跟踪公开构建产物（`npm run build`）以供 GitHub 直装，同步完成后请务必确认提交的是公开版产物（切勿提交 `build:upstream` 的自用产物），并用 `git add -f dist/` 更新。
 - 按需提醒用户：
-  - 公开上传 GreasyFork 请使用**未压缩**的 `dist/bilibili-live-tasks-helper.user.js`（不可上传 `.min.user.js`）；
-  - 个人自用接收原作者发版提醒请执行 `npm run build:upstream`。
+  - `classic` 分支公开上传 GreasyFork 请使用**未压缩**的 `dist/bilibili-live-tasks-helper.user.js`（不可上传 `.min.user.js`）；
+  - `master` 分支仅通过 GitHub `dist/` 直链或自行构建分发，不上架 GreasyFork；
+  - 个人自用接收原作者发版提醒请执行 `npm run build:upstream`（不要提交覆盖仓库内的公开 `dist/`）。
 - 除非用户明确要求，不要自动 `git push`。

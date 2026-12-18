@@ -5,16 +5,16 @@
 <h1 align="center">Bilibili Live Tasks Helper（表情包弹幕版）</h1>
 
 > 本项目基于原作者 [andywang425](https://github.com/andywang425) 开发的 [andywang425/BLTH](https://github.com/andywang425/BLTH)（MIT 协议）进行二次开发与优化。
-> 衷心感谢原作者构建了极其稳健的核心任务架构、B 站 API 封装与持续维护！本项目保留上游核心任务引擎，提供「界面优化版」与「原版界面版」两个分支，均内置表情包弹幕发送功能，便于用户按喜好选择。
+> 衷心感谢原作者构建了极其稳健的核心任务架构、B 站 API 封装与持续维护！本项目保留上游核心任务引擎，提供「界面优化版（`master`）」与「原版界面版（`classic`）」两个分支，均内置表情包弹幕发送功能，供用户按需选择。
 
 # 版本分支对比
 
 本仓库维护两个并行的发布分支，均与上游版本号保持对齐：
 
-| 分支 | 定位 | 核心特性 |
-| --- | --- | --- |
-| **`master`（默认 · 界面优化版）** | 界面与依赖全面重构 | 表情包三档模式切换 + 统一粉丝牌管理中心（虚拟滚动 / 全量排名 / B 站主页按钮 / 无损黑白名单切换）+ 统一弹幕池 + Element Plus 按需打包与依赖瘦身 |
-| **`classic`（原版界面版）** | 保留原作者原汁原味界面 | 完全沿用原版控制面板、名单弹窗与 CDN 依赖方式，仅新增「点亮熄灭勋章」与「发弹幕」的表情包发送与三档模式切换 |
+| 分支 | 定位 | 发布渠道 | 核心特性 |
+| --- | --- | --- | --- |
+| **[`master`（界面优化版）](https://github.com/FangDingli/BLTH/tree/master)** | 界面与依赖全面重构 | GitHub `dist/` 直装或自行构建（未上架 GreasyFork） | 表情包三档模式切换 + 统一粉丝牌管理中心（虚拟滚动 / 全量排名 / B 站主页按钮 / 无损黑白名单切换）+ 统一弹幕池 + Element Plus 按需打包与依赖瘦身 |
+| **[`classic`（原版界面版）](https://github.com/FangDingli/BLTH/tree/classic)** | 保留原作者原汁原味界面 | GreasyFork（推荐）+ GitHub `dist/` 直装 | 完全沿用原版控制面板、名单弹窗与 CDN 依赖方式，仅新增「点亮熄灭勋章」与「发弹幕」的表情包发送与三档模式切换 |
 
 # 相对原版的优化内容
 
@@ -45,12 +45,14 @@
 
 请先阅读[最终用户许可协议](https://github.com/andywang425/BLTH/blob/master/EULA.md)。
 
-| 版本 | 说明 | 安装地址 |
+| 版本 | 安装方式 | 备注 |
 | --- | --- | --- |
-| BLTH 表情包弹幕版 | 本 Fork 维护版本（支持表情包弹幕发送，源码分 `master` 界面优化版与 `classic` 原版界面版） | [前往 GreasyFork 安装](https://greasyfork.org/zh-CN/scripts/584769-blth-%E8%A1%A8%E6%83%85%E5%8C%85%E5%BC%B9%E5%B9%95%E7%89%88) |
-| 原版（andywang425/BLTH） | 原作者官方版本 | [前往原版 GreasyFork](https://greasyfork.org/zh-CN/scripts/406048-bilibili-live-tasks-helper) / [原版 GitHub Releases](https://github.com/andywang425/BLTH/releases) |
+| **原版界面 + 表情包版（`classic` 分支）** | [GreasyFork 安装（推荐）](https://greasyfork.org/zh-CN/scripts/584769-blth-%E8%A1%A8%E6%83%85%E5%8C%85%E5%BC%B9%E5%B9%95%E7%89%88) / [GitHub 压缩版](https://raw.githubusercontent.com/FangDingli/BLTH/classic/dist/bilibili-live-tasks-helper.min.user.js) / [GitHub 未压缩版](https://raw.githubusercontent.com/FangDingli/BLTH/classic/dist/bilibili-live-tasks-helper.user.js) | GreasyFork 安装支持后台自动更新 |
+| **界面优化 + 表情包版（`master` 分支）** | [GitHub 压缩版（推荐）](https://raw.githubusercontent.com/FangDingli/BLTH/master/dist/bilibili-live-tasks-helper.min.user.js) / [GitHub 未压缩版](https://raw.githubusercontent.com/FangDingli/BLTH/master/dist/bilibili-live-tasks-helper.user.js) | 因按需内联打包 Element Plus 未上架 GreasyFork，可直接点击直链添加到脚本管理器，或下载源码自行构建 |
+| **原作者原版（`andywang425/BLTH`）** | [原版 GreasyFork](https://greasyfork.org/zh-CN/scripts/406048-bilibili-live-tasks-helper) / [原版 GitHub Releases](https://github.com/andywang425/BLTH/releases) | 无表情包弹幕功能 |
 
-如果你是在 GreasyFork 上看到的这份说明，请直接点击页面上的安装按钮即可。如需自行构建两个版本，请切换至对应分支（`master` 或 `classic`）并参考下方「构建说明」。
+- 点击上方的 GitHub 直链后，若浏览器已安装 Tampermonkey / Violentmonkey，将自动弹出脚本安装界面；若只打开了源码页面，复制全部内容到脚本管理器中新建脚本保存即可。
+- 如果你是在 GreasyFork 上看到的这份说明，直接点击页面上的安装按钮即可安装原版界面 + 表情包版；如需体验界面优化版（统一粉丝牌管理中心、全量排名排序与依赖瘦身），请点击上方 `master` 分支的 GitHub 直链安装或克隆仓库自行构建。
 
 # 使用
 
@@ -80,16 +82,16 @@
 
 # 构建说明
 
-切换分支后请先确保依赖一致（`master` 与 `classic` 依赖不同，切换分支后建议执行 `npm ci`）：
+切换分支后请先确保依赖一致（`master` 与 `classic` 依赖不同，切换分支后建议执行 `npm install`）：
 
 ```sh
 git checkout master     # 界面优化 + 表情包版
 # 或
 git checkout classic    # 原版界面 + 表情包版
 
-npm ci                  # 按当前分支锁文件安装依赖
+npm install             # 按当前分支安装依赖
 npm run dev             # 启动开发服务器
-npm run build           # 构建 GreasyFork 公开版（上传 dist/bilibili-live-tasks-helper.user.js）
+npm run build           # 构建公开版（产出位于 dist/ 目录）
 npm run build:upstream  # 构建个人自用版（更新检测指向上游原版，仅匹配指定直播间）
 ```
 
