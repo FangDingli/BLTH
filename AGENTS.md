@@ -74,7 +74,7 @@ npm run preview       # 打开提供编译产物安装链接的本地预览网�
 
 ### 双目标构建命令
 
-- `npm run build`：生成用于上传 GreasyFork 的公开版（不输出 `@updateURL`/`@downloadURL`，由 GreasyFork 自动注入；包含全部 18 条直播间 `@match`；上传时使用**未压缩**的 `dist/bilibili-live-tasks-helper.user.js`）。
+- `npm run build`：生成公开版（`master` 通过 GitHub `master/dist/` 分发并自动注入指向该目录的 `@updateURL`/`@downloadURL`；`classic` 上传 GreasyFork 故不输出 `@updateURL`/`@downloadURL`，上传未压缩的 `dist/bilibili-live-tasks-helper.user.js`；均包含全部 18 条直播间 `@match`）。
 - `npm run build:upstream`：生成作者个人自用版（`@updateURL`/`@downloadURL` 指向 `andywang425/BLTH` 以便第一时间感知上游发版；`@match` 仅匹配 `*://live.bilibili.com/3783846*`）。
 
 ### 同步上游的专用约束与 Skill

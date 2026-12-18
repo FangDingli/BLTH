@@ -41,7 +41,7 @@ Git 远端约定：
 4. **校验核心不变量**：
    - 确认 `src/modules/dailyTasks/liveTasks/medalTasks/danmuTask.ts` 和 `lightTask.ts` 中的 `emoticonHelper.sendForTask(...)` 钩子未被破坏。
    - 确认 `src/main.ts` 保持 `async function bootstrap()`（**严禁顶层 `await`**，避免 Vite/Rolldown CJS 包装导致 `ReferenceError: await is not defined`）。
-   - 确认 `vite.config.ts` 中公开版无 `@updateURL`/`@downloadURL`，且 `build:upstream` 的 `@match` 为 `['*://live.bilibili.com/3783846*']`。
+   - 确认 `vite.config.ts` 中公开版 `@updateURL`/`@downloadURL` 指向 `raw.githubusercontent.com/FangDingli/BLTH/master/dist/`，且 `build:upstream` 的 `@match` 为 `['*://live.bilibili.com/3783846*']`。
 5. **安装依赖并全套验证**：
    - 若 `package.json` / `package-lock.json` 有变化，确保仅保留 `master` 所需依赖（`ajax-hook`、`crypto-js`、`element-plus`、`luxon`、`pinia`、`vue`），无 `vue-draggable-plus`、`hotkeys-js`、`lodash`；必要时执行 `npm install`。
    - 依次通过：
