@@ -11,39 +11,43 @@ import { dce, isTargetFrame } from './library/dom'
 import Logger from './library/logger'
 import { waitForMoment } from './library/utils'
 
-const logger = new Logger('Main')
+async function bootstrap() {
+  const logger = new Logger('Main')
 
-logger.log('document.readyState', document.readyState)
+  logger.log('document.readyState', document.readyState)
 
-const pinia = createPinia()
+  const pinia = createPinia()
 
-const cacheStore = useCacheStore(pinia)
-const moduleStore = useModuleStore(pinia)
-useExtStore(pinia)
+  const cacheStore = useCacheStore(pinia)
+  const moduleStore = useModuleStore(pinia)
+  useExtStore(pinia)
 
-cacheStore.checkCurrentScriptType()
-logger.log('当前脚本的类型为', cacheStore.currentScriptType)
+  cacheStore.checkCurrentScriptType()
+  logger.log('当前脚本的类型为', cacheStore.currentScriptType)
 
-if (cacheStore.currentScriptType === 'Main') {
-  cacheStore.startMainBLTHAliveHeartBeat()
+  if (cacheStore.currentScriptType === 'Main') {
+    cacheStore.startMainBLTHAliveHeartBeat()
+  }
+
+  moduleStore.loadModules('unknown')
+
+  await waitForMoment('document-body')
+
+  if (isTargetFrame()) {
+    const app = createApp(App)
+
+    app.use(pinia)
+
+    moduleStore.loadModules('yes')
+
+    await waitForMoment('document-end')
+
+    const div = dce('div')
+    div.id = 'BLTH'
+    div.className = 'blth-root'
+    document.body.append(div)
+    app.mount(div)
+  }
 }
 
-moduleStore.loadModules('unknown')
-
-await waitForMoment('document-body')
-
-if (isTargetFrame()) {
-  const app = createApp(App)
-
-  app.use(pinia)
-
-  moduleStore.loadModules('yes')
-
-  await waitForMoment('document-end')
-
-  const div = dce('div')
-  div.id = 'BLTH'
-  div.className = 'blth-root'
-  document.body.append(div)
-  app.mount(div)
-}
+void bootstrap()

@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { useBiliStore, useModuleStore } from '@/stores'
-import { useExtStore, type MedalDefaultSortBy } from '@/extensions/extStore'
+import { useExtStore, type MedalSortPreset } from '@/extensions/extStore'
 
 export type MedalTaskKey = 'light' | 'like' | 'danmu' | 'watch'
 
@@ -29,9 +29,9 @@ export interface UnifiedMedalRow {
   medalLevel: number
   isLighted: boolean
   isLiving: boolean
-  isPinned: boolean
-  /** 置顶序号（1-based），未置顶为 null */
-  pinRank: number | null
+  /** 全量列表中的 1-based 执行排名 */
+  rank: number
+  /** true 表示该粉丝牌会执行对应任务（已统一屏蔽底层黑白名单差异） */
   tasks: Record<MedalTaskKey, boolean>
 }
 
@@ -43,11 +43,11 @@ export function useMedalManager() {
   const medalTasks = moduleStore.moduleConfig.DailyTasks.LiveTasks.medalTasks
   const managerConfig = extStore.extConfig.medalManager
 
-  /** 按当前置顶顺序 + 默认排序规则计算全量粉丝牌有序列表（不受搜索/筛选影响） */
+  /** 按全局自定义顺序计算全量粉丝牌有序列表（不受搜索/筛选影响，每条均带真实全局排名） */
   const orderedMedals = computed<UnifiedMedalRow[]>(() => {
     const rawMedals = biliStore.filteredFansMedals
-    const pinnedIndexMap = new Map<number, number>()
-    managerConfig.pinnedRoomIds.forEach((id, idx) => pinnedIndexMap.set(id, idx))
+    const orderIndexMap = new Map<number, number>()
+    managerConfig.customOrder.forEach((id, idx) => orderIndexMap.set(id, idx))
 
     const taskSetMap: Record<MedalTaskKey, Set<number>> = {
       light: new Set(medalTasks.light.roomidList),
@@ -56,13 +56,9 @@ export function useMedalManager() {
       watch: new Set(medalTasks.watch.roomidList),
     }
 
-    const pinnedRows: Array<{ row: UnifiedMedalRow; pinOrder: number }> = []
-    const normalRows: Array<{ row: UnifiedMedalRow; origIndex: number }> = []
-
-    rawMedals.forEach((medal, origIndex) => {
+    const items = rawMedals.map((medal, origIndex) => {
       const roomid = medal.room_info.room_id
-      const pinOrder = pinnedIndexMap.get(roomid)
-      const isPinned = pinOrder !== undefined
+      const orderIdx = orderIndexMap.get(roomid)
 
       const row: UnifiedMedalRow = {
         roomid,
@@ -73,8 +69,7 @@ export function useMedalManager() {
         medalLevel: medal.medal.level,
         isLighted: medal.medal.is_lighted === 1,
         isLiving: medal.room_info.living_status === 1,
-        isPinned,
-        pinRank: null,
+        rank: origIndex + 1,
         tasks: {
           light: medalTasks.light.isWhiteList
             ? taskSetMap.light.has(roomid)
@@ -91,47 +86,48 @@ export function useMedalManager() {
         },
       }
 
-      if (isPinned) {
-        pinnedRows.push({ row, pinOrder })
-      } else {
-        normalRows.push({ row, origIndex })
-      }
+      return { row, orderIdx, origIndex }
     })
 
-    pinnedRows.sort((a, b) => a.pinOrder - b.pinOrder)
-    pinnedRows.forEach((item, idx) => {
-      item.row.pinRank = idx + 1
-    })
+    if (orderIndexMap.size > 0) {
+      items.sort((a, b) => {
+        const hasA = a.orderIdx !== undefined
+        const hasB = b.orderIdx !== undefined
+        if (hasA && hasB) return a.orderIdx! - b.orderIdx!
+        if (hasA) return -1
+        if (hasB) return 1
+        return a.origIndex - b.origIndex
+      })
+    }
 
-    const sortBy = managerConfig.defaultSortBy
-    normalRows.sort((a, b) => {
-      if (sortBy === 'level_desc') {
-        return b.row.medalLevel - a.row.medalLevel || a.origIndex - b.origIndex
-      }
-      if (sortBy === 'level_asc') {
-        return a.row.medalLevel - b.row.medalLevel || a.origIndex - b.origIndex
-      }
-      if (sortBy === 'living_first') {
-        const liveDiff = Number(b.row.isLiving) - Number(a.row.isLiving)
-        return liveDiff !== 0 ? liveDiff : b.row.medalLevel - a.row.medalLevel
-      }
-      return a.origIndex - b.origIndex
+    return items.map((item, idx) => {
+      item.row.rank = idx + 1
+      return item.row
     })
-
-    return [...pinnedRows.map((x) => x.row), ...normalRows.map((x) => x.row)]
   })
 
-  /** 仅包含当前仍拥有的粉丝牌的有效置顶列表 */
-  const activePinnedRoomIds = computed<number[]>(() =>
-    orderedMedals.value.filter((row) => row.isPinned).map((row) => row.roomid),
+  /** 每个任务当前“实际会执行”的粉丝牌数量 */
+  const taskEnabledCounts = computed<Record<MedalTaskKey, number>>(() => {
+    const counts: Record<MedalTaskKey, number> = { light: 0, like: 0, danmu: 0, watch: 0 }
+    for (const row of orderedMedals.value) {
+      for (const key of MEDAL_TASK_KEYS) {
+        if (row.tasks[key]) counts[key]++
+      }
+    }
+    return counts
+  })
+
+  /** 已启用白名单（支持自定义执行顺序）的任务数量 */
+  const whiteListTaskCount = computed<number>(
+    () => MEDAL_TASK_KEYS.filter((key) => medalTasks[key].isWhiteList).length,
   )
 
   /**
    * 按全量有序列表同步所有白名单任务的 roomidList 执行顺序
-   * 保留用户已失效/未加载的旧 roomid 在末尾，绝不因搜索筛选而误删数据
+   * 保留已失效/未加载的旧 roomid 在末尾，绝不因搜索筛选而误删数据
    */
-  function syncWhiteListOrders() {
-    const fullOrder = orderedMedals.value.map((row) => row.roomid)
+  function syncWhiteListOrders(explicitOrder?: number[]) {
+    const fullOrder = explicitOrder ?? orderedMedals.value.map((row) => row.roomid)
     const knownSet = new Set(fullOrder)
 
     for (const key of MEDAL_TASK_KEYS) {
@@ -194,54 +190,79 @@ export function useMedalManager() {
     const rows = orderedMedals.value
 
     if (nextIsWhiteList) {
-      // 黑名单 -> 白名单：把当前所有“启用”的勋章按全局顺序写入白名单
       conf.roomidList = rows.filter((row) => row.tasks[key]).map((row) => row.roomid)
     } else {
-      // 白名单 -> 黑名单：把当前所有“停用”的勋章写入黑名单
       conf.roomidList = rows.filter((row) => !row.tasks[key]).map((row) => row.roomid)
     }
     conf.isWhiteList = nextIsWhiteList
   }
 
-  /** 置顶/取消置顶某个粉丝牌 */
-  function togglePin(roomid: number) {
-    const active = [...activePinnedRoomIds.value]
-    const idx = active.indexOf(roomid)
-    if (idx !== -1) {
-      active.splice(idx, 1)
-    } else {
-      active.push(roomid)
+  /** 一键将所有黑名单任务无损转为白名单（保留全部勾选状态并立即启用自定义顺序） */
+  function convertAllToWhiteList(): number {
+    let converted = 0
+    for (const key of MEDAL_TASK_KEYS) {
+      if (!medalTasks[key].isWhiteList) {
+        toggleTaskListMode(key)
+        converted++
+      }
     }
-    managerConfig.pinnedRoomIds = active
-    syncWhiteListOrders()
+    return converted
   }
 
-  /** 将已置顶粉丝牌调整到指定 1-based 排名 */
-  function movePinnedToRank(roomid: number, targetRank: number) {
-    const active = [...activePinnedRoomIds.value]
-    const currentIdx = active.indexOf(roomid)
+  /** 将任意粉丝牌移动到指定 1-based 全局排名 */
+  function moveToRank(roomid: number, targetRank: number) {
+    const fullIds = orderedMedals.value.map((row) => row.roomid)
+    const currentIdx = fullIds.indexOf(roomid)
     if (currentIdx === -1) return
 
-    const clampedIdx = Math.max(0, Math.min(active.length - 1, Math.trunc(targetRank) - 1))
+    const clampedIdx = Math.max(0, Math.min(fullIds.length - 1, Math.trunc(targetRank) - 1))
     if (clampedIdx === currentIdx) return
 
-    active.splice(currentIdx, 1)
-    active.splice(clampedIdx, 0, roomid)
-    managerConfig.pinnedRoomIds = active
-    syncWhiteListOrders()
+    fullIds.splice(currentIdx, 1)
+    fullIds.splice(clampedIdx, 0, roomid)
+    managerConfig.customOrder = fullIds
+    syncWhiteListOrders(fullIds)
   }
 
-  /** 将已置顶粉丝牌上移或下移一位 */
-  function shiftPinned(roomid: number, delta: -1 | 1) {
-    const currentIdx = activePinnedRoomIds.value.indexOf(roomid)
+  /** 将任意粉丝牌在全局列表中上移或下移一位 */
+  function shiftRow(roomid: number, delta: -1 | 1) {
+    const currentIdx = orderedMedals.value.findIndex((row) => row.roomid === roomid)
     if (currentIdx === -1) return
-    movePinnedToRank(roomid, currentIdx + 1 + delta)
+    moveToRank(roomid, currentIdx + 1 + delta)
   }
 
-  /** 更新默认排序规则并同步所有白名单顺序 */
-  function setDefaultSortBy(sortBy: MedalDefaultSortBy) {
-    managerConfig.defaultSortBy = sortBy
-    syncWhiteListOrders()
+  /** 将任意粉丝牌一键置顶到第 1 位 */
+  function moveToTop(roomid: number) {
+    moveToRank(roomid, 1)
+  }
+
+  /** 按预设规则一键重排全量粉丝牌（之后仍可继续对任意行微调排名） */
+  function applySortPreset(preset: MedalSortPreset) {
+    const rawMedals = biliStore.filteredFansMedals
+    if (preset === 'default') {
+      managerConfig.customOrder = []
+      syncWhiteListOrders(rawMedals.map((m) => m.room_info.room_id))
+      return
+    }
+
+    const sorted = rawMedals.map((medal, origIndex) => ({ medal, origIndex }))
+    sorted.sort((a, b) => {
+      if (preset === 'level_desc') {
+        return b.medal.medal.level - a.medal.medal.level || a.origIndex - b.origIndex
+      }
+      if (preset === 'level_asc') {
+        return a.medal.medal.level - b.medal.medal.level || a.origIndex - b.origIndex
+      }
+      // living_first
+      const liveDiff =
+        Number(b.medal.room_info.living_status === 1) -
+        Number(a.medal.room_info.living_status === 1)
+      return liveDiff !== 0 ? liveDiff : b.medal.medal.level - a.medal.medal.level
+    })
+
+    const nextIds = sorted.map((item) => item.medal.room_info.room_id)
+    managerConfig.customOrder = nextIds
+    syncWhiteListOrders(nextIds)
   }
 
   /** 生成单个任务在主界面的简洁名单摘要文案 */
@@ -259,14 +280,16 @@ export function useMedalManager() {
     medalTasks,
     managerConfig,
     orderedMedals,
-    activePinnedRoomIds,
+    taskEnabledCounts,
+    whiteListTaskCount,
     setTaskEnabled,
     setTaskEnabledBatch,
     toggleTaskListMode,
-    togglePin,
-    movePinnedToRank,
-    shiftPinned,
-    setDefaultSortBy,
+    convertAllToWhiteList,
+    moveToRank,
+    shiftRow,
+    moveToTop,
+    applySortPreset,
     syncWhiteListOrders,
     getTaskListSummary,
   }

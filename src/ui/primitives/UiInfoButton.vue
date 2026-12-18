@@ -40,7 +40,6 @@ const RenderMessage = defineComponent({
     :title="item.title"
     width="460px"
     :lock-scroll="false"
-    :z-index="2200"
     append-to-body
     class="blth-dialog"
   >

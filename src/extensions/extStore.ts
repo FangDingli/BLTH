@@ -6,8 +6,8 @@ import _ from 'lodash'
 /** 表情包弹幕发送模式 */
 export type EmoticonSendMode = 'prefer' | 'only' | 'text'
 
-/** 非置顶粉丝牌的默认排序规则 */
-export type MedalDefaultSortBy = 'default' | 'level_desc' | 'level_asc' | 'living_first'
+/** 一键重排粉丝牌的预设排序规则 */
+export type MedalSortPreset = 'default' | 'level_desc' | 'level_asc' | 'living_first'
 
 export interface ExtConfig {
   emoticonMode: {
@@ -15,22 +15,14 @@ export interface ExtConfig {
     danmu: EmoticonSendMode
   }
   medalManager: {
-    /** 置顶优先队列（按优先级从高到低排列的房间号） */
-    pinnedRoomIds: number[]
-    /** 非置顶粉丝牌的默认排序方式 */
-    defaultSortBy: MedalDefaultSortBy
+    /** 全局自定义执行顺序（按优先级从高到低排列的房间号） */
+    customOrder: number[]
   }
 }
 
 const STORAGE_KEY = 'blth_ext'
 
 const VALID_EMOTICON_MODES: readonly EmoticonSendMode[] = ['prefer', 'only', 'text']
-const VALID_SORT_MODES: readonly MedalDefaultSortBy[] = [
-  'default',
-  'level_desc',
-  'level_asc',
-  'living_first',
-]
 
 function createDefaultExtConfig(): ExtConfig {
   return {
@@ -39,20 +31,24 @@ function createDefaultExtConfig(): ExtConfig {
       danmu: 'prefer',
     },
     medalManager: {
-      pinnedRoomIds: [],
-      defaultSortBy: 'default',
+      customOrder: [],
     },
   }
 }
 
+function sanitizeRoomIdList(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return []
+  return Array.from(new Set(raw.filter((id) => typeof id === 'number' && Number.isFinite(id))))
+}
+
 function loadExtConfig(): ExtConfig {
-  const raw = GM_getValue<Partial<ExtConfig>>(STORAGE_KEY, {})
+  const raw = GM_getValue<Record<string, any>>(STORAGE_KEY, {})
   const defaults = createDefaultExtConfig()
 
   const rawLight = raw?.emoticonMode?.light
   const rawDanmu = raw?.emoticonMode?.danmu
-  const rawPinned = raw?.medalManager?.pinnedRoomIds
-  const rawSort = raw?.medalManager?.defaultSortBy
+  // 兼容旧版 pinnedRoomIds，平滑迁移至 customOrder
+  const rawOrder = raw?.medalManager?.customOrder ?? raw?.medalManager?.pinnedRoomIds
 
   return {
     emoticonMode: {
@@ -66,15 +62,7 @@ function loadExtConfig(): ExtConfig {
           : defaults.emoticonMode.danmu,
     },
     medalManager: {
-      pinnedRoomIds: Array.isArray(rawPinned)
-        ? Array.from(
-            new Set(rawPinned.filter((id) => typeof id === 'number' && Number.isFinite(id))),
-          )
-        : defaults.medalManager.pinnedRoomIds,
-      defaultSortBy:
-        rawSort && VALID_SORT_MODES.includes(rawSort)
-          ? rawSort
-          : defaults.medalManager.defaultSortBy,
+      customOrder: sanitizeRoomIdList(rawOrder),
     },
   }
 }

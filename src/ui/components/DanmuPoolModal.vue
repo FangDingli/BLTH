@@ -115,7 +115,6 @@ function handleDelete(index: number) {
     title="管理文字弹幕池"
     width="540px"
     :lock-scroll="false"
-    :z-index="2100"
     append-to-body
     class="blth-dialog"
   >

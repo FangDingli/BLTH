@@ -14,7 +14,7 @@ import UiIcon from '@/ui/primitives/UiIcon.vue'
 const moduleStore = useModuleStore()
 const biliStore = useBiliStore()
 const extStore = useExtStore()
-const { getTaskListSummary, activePinnedRoomIds } = useMedalManager()
+const { getTaskListSummary, whiteListTaskCount } = useMedalManager()
 
 const config = moduleStore.moduleConfig.DailyTasks.LiveTasks.medalTasks
 const status = moduleStore.moduleStatus.DailyTasks.LiveTasks.medalTasks
@@ -55,10 +55,10 @@ function openDanmuPool(task: DanmuPoolTaskKey) {
         </ElButton>
       </div>
       <div class="blth-live__hero-meta">
-        <ElTag v-if="activePinnedRoomIds.length > 0" size="small" effect="plain">
-          已置顶 {{ activePinnedRoomIds.length }} 个
+        <ElTag v-if="whiteListTaskCount > 0" size="small" effect="plain">
+          白名单排序：{{ whiteListTaskCount }}/4 项生效
         </ElTag>
-        <span v-else class="blth-live__muted">未设置置顶队列</span>
+        <span v-else class="blth-live__muted">全部为黑名单模式</span>
         <UiInfoButton :item="helpInfo.DailyTasks.LiveTasks.medalTasks.list" />
       </div>
     </div>

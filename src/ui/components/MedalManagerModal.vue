@@ -12,7 +12,7 @@ import {
   ElTag,
 } from 'element-plus'
 import { useBiliStore, useModuleStore } from '@/stores'
-import type { MedalDefaultSortBy } from '@/extensions/extStore'
+import type { MedalSortPreset } from '@/extensions/extStore'
 import {
   MEDAL_TASK_KEYS,
   MEDAL_TASK_LABELS,
@@ -22,10 +22,10 @@ import {
 } from '@/ui/composables/useMedalManager'
 import UiIcon from '@/ui/primitives/UiIcon.vue'
 
-type MedalFilterType = 'all' | 'pinned' | 'lighted' | 'unlighted' | 'living' | 'enabled'
+type MedalFilterType = 'all' | 'lighted' | 'unlighted' | 'living' | 'enabled'
 
-const ROW_HEIGHT = 54
-const OVERSCAN = 6
+const ROW_HEIGHT = 56
+const OVERSCAN = 8
 const FALLBACK_AVATAR = '//i0.hdslb.com/bfs/face/member/noface.jpg'
 
 const props = defineProps<{
@@ -41,16 +41,16 @@ const moduleStore = useModuleStore()
 
 const {
   medalTasks,
-  managerConfig,
   orderedMedals,
-  activePinnedRoomIds,
+  taskEnabledCounts,
   setTaskEnabled,
   setTaskEnabledBatch,
   toggleTaskListMode,
-  togglePin,
-  movePinnedToRank,
-  shiftPinned,
-  setDefaultSortBy,
+  convertAllToWhiteList,
+  moveToRank,
+  shiftRow,
+  moveToTop,
+  applySortPreset,
 } = useMedalManager()
 
 const visible = computed({
@@ -60,10 +60,11 @@ const visible = computed({
 
 const searchQuery = ref('')
 const activeFilter = ref<MedalFilterType>('all')
+const selectedPreset = ref<MedalSortPreset | ''>('')
 const loading = ref(false)
 const scrollContainerRef = ref<HTMLElement | null>(null)
 const scrollTop = ref(0)
-const viewportHeight = ref(420)
+const viewportHeight = ref(560)
 const editingRankRoomId = ref<number | null>(null)
 const editingRankValue = ref('')
 
@@ -79,18 +80,17 @@ const vFocus = {
 
 const filterTabs: Array<{ value: MedalFilterType; label: string }> = [
   { value: 'all', label: '全部' },
-  { value: 'pinned', label: '已置顶' },
   { value: 'lighted', label: '已点亮' },
   { value: 'unlighted', label: '未点亮' },
   { value: 'living', label: '直播中' },
   { value: 'enabled', label: '已启用' },
 ]
 
-const sortOptions: Array<{ label: string; value: MedalDefaultSortBy }> = [
-  { label: '非置顶：B站默认', value: 'default' },
-  { label: '非置顶：等级降序', value: 'level_desc' },
-  { label: '非置顶：等级升序', value: 'level_asc' },
-  { label: '非置顶：直播中优先', value: 'living_first' },
+const sortOptions: Array<{ label: string; value: MedalSortPreset }> = [
+  { label: 'B站默认顺序', value: 'default' },
+  { label: '勋章等级：高 → 低', value: 'level_desc' },
+  { label: '勋章等级：低 → 高', value: 'level_asc' },
+  { label: '直播中优先', value: 'living_first' },
 ]
 
 const filteredRows = computed<UnifiedMedalRow[]>(() => {
@@ -98,7 +98,6 @@ const filteredRows = computed<UnifiedMedalRow[]>(() => {
   const filter = activeFilter.value
 
   return orderedMedals.value.filter((row) => {
-    if (filter === 'pinned' && !row.isPinned) return false
     if (filter === 'lighted' && !row.isLighted) return false
     if (filter === 'unlighted' && row.isLighted) return false
     if (filter === 'living' && !row.isLiving) return false
@@ -108,7 +107,8 @@ const filteredRows = computed<UnifiedMedalRow[]>(() => {
       return (
         row.nickName.toLowerCase().includes(query) ||
         row.medalName.toLowerCase().includes(query) ||
-        String(row.roomid).includes(query)
+        String(row.roomid).includes(query) ||
+        String(row.targetId).includes(query)
       )
     }
     return true
@@ -133,6 +133,12 @@ const endIndex = computed(() =>
 
 const visibleRows = computed(() => filteredRows.value.slice(startIndex.value, endIndex.value))
 const offsetY = computed(() => startIndex.value * ROW_HEIGHT)
+
+function syncViewportHeight() {
+  if (scrollContainerRef.value && scrollContainerRef.value.clientHeight > 0) {
+    viewportHeight.value = scrollContainerRef.value.clientHeight
+  }
+}
 
 function onScroll(event: Event) {
   const el = event.target as HTMLElement
@@ -177,9 +183,7 @@ watch(visible, async (isOpen) => {
   if (isOpen) {
     ensureFansMedalsLoaded(false)
     await nextTick()
-    if (scrollContainerRef.value && scrollContainerRef.value.clientHeight > 0) {
-      viewportHeight.value = scrollContainerRef.value.clientHeight
-    }
+    syncViewportHeight()
   } else {
     unwatchFansMedals()
     editingRankRoomId.value = null
@@ -209,7 +213,7 @@ function handleToggleColumnAll(key: MedalTaskKey) {
     nextEnabled,
   )
   ElMessage.success({
-    message: `已将当前筛选的 ${rows.length} 个粉丝牌的【${MEDAL_TASK_LABELS[key]}】设为${nextEnabled ? '开启' : '关闭'}`,
+    message: `已将当前筛选的 ${rows.length} 个粉丝牌的【${MEDAL_TASK_LABELS[key]}】设为${nextEnabled ? '执行' : '跳过'}`,
     duration: 2000,
   })
 }
@@ -218,22 +222,38 @@ function handleToggleListMode(key: MedalTaskKey) {
   toggleTaskListMode(key)
   const isWhite = medalTasks[key].isWhiteList
   ElMessage.info({
-    message: `【${MEDAL_TASK_LABELS[key]}】已切换为${isWhite ? '白名单（支持自定义执行顺序，新勋章默认跳过）' : '黑名单（新勋章默认参与）'}，已保留原有勾选状态`,
+    message: `【${MEDAL_TASK_LABELS[key]}】已无损切换为${isWhite ? '白名单（按自定义顺序执行，新牌子默认跳过）' : '黑名单（新牌子默认执行）'}`,
     duration: 2800,
   })
 }
 
+function handleConvertAllToWhiteList() {
+  const count = convertAllToWhiteList()
+  if (count > 0) {
+    ElMessage.success({
+      message: `已将 ${count} 个黑名单任务无损转为白名单（保留原勾选状态），自定义执行顺序已生效`,
+      duration: 2800,
+    })
+  }
+}
+
+function handleApplyPreset(preset: MedalSortPreset) {
+  applySortPreset(preset)
+  const label = sortOptions.find((o) => o.value === preset)?.label ?? preset
+  ElMessage.success({ message: `已按「${label}」重排全部粉丝牌`, duration: 1800 })
+  selectedPreset.value = ''
+}
+
 function startEditRank(row: UnifiedMedalRow) {
-  if (row.pinRank === null) return
   editingRankRoomId.value = row.roomid
-  editingRankValue.value = String(row.pinRank)
+  editingRankValue.value = String(row.rank)
 }
 
 function commitEditRank(roomid: number) {
   if (editingRankRoomId.value !== roomid) return
   const parsed = Number(editingRankValue.value)
   if (Number.isFinite(parsed) && parsed >= 1) {
-    movePinnedToRank(roomid, parsed)
+    moveToRank(roomid, parsed)
   }
   editingRankRoomId.value = null
 }
@@ -248,31 +268,37 @@ function onAvatarError(event: Event) {
     img.src = FALLBACK_AVATAR
   }
 }
-
-function handleSortChange(sortBy: MedalDefaultSortBy) {
-  setDefaultSortBy(sortBy)
-}
 </script>
 
 <template>
   <ElDialog
     v-model="visible"
     title="粉丝牌统一管理与执行顺序"
-    width="880px"
-    top="6vh"
+    width="min(980px, 95vw)"
+    top="3vh"
     :lock-scroll="false"
-    :z-index="2100"
     append-to-body
     class="blth-dialog"
   >
     <div class="blth-mm">
-      <!-- 顶栏：搜索 + 排序 + 刷新 -->
+      <!-- 语义说明条 -->
+      <div class="blth-mm__banner">
+        <span>
+          <strong>勾选 = 执行任务</strong>，未勾选 =
+          跳过该主播（原版黑名单中拉黑的主播已自动显示为未勾选）。
+        </span>
+        <span class="blth-mm__stats">
+          共 {{ orderedMedals.length }} 个 · 当前显示 {{ filteredRows.length }} 个
+        </span>
+      </div>
+
+      <!-- 第 1 排：搜索 + 状态筛选 + 刷新 -->
       <div class="blth-mm__toolbar">
         <ElInput
           v-model="searchQuery"
           size="small"
           clearable
-          placeholder="搜索主播昵称 / 勋章名 / 房间号..."
+          placeholder="搜索昵称 / 勋章名 / 房间号 / UID..."
           class="blth-mm__search"
         >
           <template #prefix>
@@ -280,12 +306,30 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
           </template>
         </ElInput>
 
-        <div class="blth-mm__toolbar-right">
+        <ElSegmented v-model="activeFilter" :options="filterTabs" size="small" />
+
+        <ElButton
+          size="small"
+          :disabled="loading"
+          title="重新获取最新粉丝勋章列表"
+          @click="ensureFansMedalsLoaded(true)"
+        >
+          <UiIcon name="refresh" :size="13" :spin="loading" class="blth-mm__btn-icon" />
+          <span>刷新</span>
+        </ElButton>
+      </div>
+
+      <!-- 第 2 排：全局排序与白名单快捷控制栏 -->
+      <div class="blth-mm__sortbar">
+        <div class="blth-mm__sortbar-left">
+          <span class="blth-mm__sortbar-label">一键重排：</span>
           <ElSelect
-            :model-value="managerConfig.defaultSortBy"
+            v-model="selectedPreset"
             size="small"
-            style="width: 164px"
-            @update:model-value="handleSortChange"
+            placeholder="选择规则快速重排..."
+            :teleported="false"
+            style="width: 170px"
+            @change="(val) => val && handleApplyPreset(val as MedalSortPreset)"
           >
             <ElOption
               v-for="opt in sortOptions"
@@ -294,30 +338,28 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
               :value="opt.value"
             />
           </ElSelect>
+          <span class="blth-mm__sortbar-tip">
+            所有行均可直接点击 #序号 输入目标排名，或使用 ↑ / ↓ / 顶 调整顺序
+          </span>
+        </div>
+
+        <div v-if="hasAnyBlackListTask" class="blth-mm__sortbar-right">
+          <span class="blth-mm__warn-text">自定义顺序仅对白名单生效</span>
           <ElButton
             size="small"
-            :disabled="loading"
-            title="重新获取最新粉丝勋章列表"
-            @click="ensureFansMedalsLoaded(true)"
+            type="primary"
+            plain
+            title="将所有黑名单任务无损转为白名单，保留每个主播当前的勾选状态"
+            @click="handleConvertAllToWhiteList"
           >
-            <UiIcon name="refresh" :size="13" :spin="loading" class="blth-mm__btn-icon" />
-            <span>刷新</span>
+            全部转为白名单（保留勾选）
           </ElButton>
         </div>
       </div>
 
-      <!-- 筛选与统计 -->
-      <div class="blth-mm__filters">
-        <ElSegmented v-model="activeFilter" :options="filterTabs" size="small" />
-        <span class="blth-mm__stats">
-          共 {{ orderedMedals.length }} 个 · 置顶 {{ activePinnedRoomIds.length }} 个 · 显示
-          {{ filteredRows.length }} 个
-        </span>
-      </div>
-
       <!-- 表头 -->
       <div class="blth-mm__grid blth-mm__head">
-        <div class="blth-mm__col-rank">优先级</div>
+        <div class="blth-mm__col-rank">执行顺序</div>
         <div class="blth-mm__col-anchor">主播与粉丝勋章</div>
         <div v-for="key in MEDAL_TASK_KEYS" :key="key" class="blth-mm__col-task">
           <div
@@ -334,20 +376,25 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
             />
             <span>{{ MEDAL_TASK_LABELS[key] }}</span>
           </div>
-          <ElTag
-            size="small"
-            class="blth-mm__mode-tag"
-            :type="medalTasks[key].isWhiteList ? 'primary' : 'info'"
-            effect="plain"
-            :title="
-              medalTasks[key].isWhiteList
-                ? '白名单：按自定义顺序执行，新勋章默认跳过（点击无损切换为黑名单）'
-                : '黑名单：新勋章默认参与（点击无损切换为白名单以启用自定义顺序）'
-            "
-            @click="handleToggleListMode(key)"
-          >
-            {{ medalTasks[key].isWhiteList ? '白名单' : '黑名单' }}
-          </ElTag>
+          <div class="blth-mm__head-meta">
+            <span class="blth-mm__head-count">
+              {{ taskEnabledCounts[key] }}/{{ orderedMedals.length }}
+            </span>
+            <ElTag
+              size="small"
+              class="blth-mm__mode-tag"
+              :type="medalTasks[key].isWhiteList ? 'primary' : 'info'"
+              effect="plain"
+              :title="
+                medalTasks[key].isWhiteList
+                  ? '白名单：按自定义顺序执行，新牌子默认跳过（点击无损切换为黑名单）'
+                  : '黑名单：新牌子默认执行（点击无损切换为白名单以启用自定义顺序）'
+              "
+              @click="handleToggleListMode(key)"
+            >
+              {{ medalTasks[key].isWhiteList ? '白名单' : '黑名单' }}
+            </ElTag>
+          </div>
         </div>
       </div>
 
@@ -368,71 +415,65 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
               v-for="row in visibleRows"
               :key="row.roomid"
               class="blth-mm__grid blth-mm__row"
-              :class="{ 'blth-mm__row--pinned': row.isPinned }"
               :style="{ height: `${ROW_HEIGHT}px` }"
             >
-              <!-- 置顶与排序 -->
+              <!-- 全量统一排序列：每行均展示 #排名、上移、下移、一键置顶 -->
               <div class="blth-mm__col-rank">
-                <ElButton
-                  text
-                  circle
+                <ElInput
+                  v-if="editingRankRoomId === row.roomid"
+                  v-model="editingRankValue"
+                  v-focus
+                  type="number"
                   size="small"
-                  :type="row.isPinned ? 'primary' : 'default'"
-                  class="blth-mm__pin-btn"
-                  :title="row.isPinned ? '取消置顶' : '置顶到优先队列'"
-                  @click="togglePin(row.roomid)"
+                  class="blth-mm__rank-input"
+                  @keydown.enter="commitEditRank(row.roomid)"
+                  @keydown.esc="cancelEditRank"
+                  @blur="commitEditRank(row.roomid)"
+                />
+                <ElTag
+                  v-else
+                  size="small"
+                  :type="row.rank <= 3 ? 'primary' : 'info'"
+                  effect="plain"
+                  class="blth-mm__rank-tag"
+                  title="点击直接输入目标排名，回车跳转"
+                  @click="startEditRank(row)"
                 >
-                  <UiIcon :name="row.isPinned ? 'pin-filled' : 'pin'" :size="14" />
-                </ElButton>
+                  #{{ row.rank }}
+                </ElTag>
 
-                <template v-if="row.isPinned && row.pinRank !== null">
-                  <ElInput
-                    v-if="editingRankRoomId === row.roomid"
-                    v-model="editingRankValue"
-                    v-focus
-                    type="number"
-                    size="small"
-                    class="blth-mm__rank-input"
-                    @keydown.enter="commitEditRank(row.roomid)"
-                    @keydown.esc="cancelEditRank"
-                    @blur="commitEditRank(row.roomid)"
-                  />
-                  <ElTag
-                    v-else
-                    size="small"
-                    effect="plain"
-                    class="blth-mm__rank-tag"
-                    title="点击直接输入目标排名"
-                    @click="startEditRank(row)"
+                <div class="blth-mm__rank-actions">
+                  <button
+                    type="button"
+                    class="blth-mm__mini-btn"
+                    :disabled="row.rank <= 1"
+                    title="上移一位"
+                    @click="shiftRow(row.roomid, -1)"
                   >
-                    #{{ row.pinRank }}
-                  </ElTag>
-
-                  <div class="blth-mm__shift-group">
-                    <button
-                      type="button"
-                      class="blth-mm__shift-btn"
-                      :disabled="row.pinRank <= 1"
-                      title="上移一位"
-                      @click="shiftPinned(row.roomid, -1)"
-                    >
-                      <UiIcon name="arrow-up" :size="11" />
-                    </button>
-                    <button
-                      type="button"
-                      class="blth-mm__shift-btn"
-                      :disabled="row.pinRank >= activePinnedRoomIds.length"
-                      title="下移一位"
-                      @click="shiftPinned(row.roomid, 1)"
-                    >
-                      <UiIcon name="arrow-down" :size="11" />
-                    </button>
-                  </div>
-                </template>
-                <span v-else class="blth-mm__rank-dash">-</span>
+                    <UiIcon name="arrow-up" :size="12" />
+                  </button>
+                  <button
+                    type="button"
+                    class="blth-mm__mini-btn"
+                    :disabled="row.rank >= orderedMedals.length"
+                    title="下移一位"
+                    @click="shiftRow(row.roomid, 1)"
+                  >
+                    <UiIcon name="arrow-down" :size="12" />
+                  </button>
+                  <button
+                    type="button"
+                    class="blth-mm__mini-btn blth-mm__mini-btn--top"
+                    :disabled="row.rank <= 1"
+                    title="一键移到第 1 位"
+                    @click="moveToTop(row.roomid)"
+                  >
+                    顶
+                  </button>
+                </div>
               </div>
 
-              <!-- 主播信息 -->
+              <!-- 主播信息 + 直播间 / B站主页快捷按钮 -->
               <div class="blth-mm__col-anchor">
                 <img
                   :src="row.avatar || FALLBACK_AVATAR"
@@ -454,13 +495,24 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
                   </div>
                   <div class="blth-mm__room-line">
                     <a
-                      class="blth-mm__room-link"
+                      class="blth-mm__ext-btn"
                       :href="`https://live.bilibili.com/${row.roomid}?visit_id=`"
                       target="_blank"
                       rel="noreferrer"
+                      title="打开主播直播间"
                     >
-                      房间 {{ row.roomid }}
                       <UiIcon name="external-link" :size="11" />
+                      <span>直播间 {{ row.roomid }}</span>
+                    </a>
+                    <a
+                      class="blth-mm__ext-btn"
+                      :href="`https://space.bilibili.com/${row.targetId}`"
+                      target="_blank"
+                      rel="noreferrer"
+                      title="打开主播 B 站个人空间"
+                    >
+                      <UiIcon name="user" :size="11" />
+                      <span>B站主页</span>
                     </a>
                     <span v-if="!row.isLighted" class="blth-mm__dim-text">已熄灭</span>
                   </div>
@@ -478,18 +530,16 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
           </div>
         </div>
       </div>
-
-      <!-- 底部说明 -->
-      <div class="blth-mm__hint">
-        <span>提示：点击置顶图标加入优先队列，点击 #序号 可直接输入目标排名跳转。</span>
-        <span v-if="hasAnyBlackListTask" class="blth-mm__hint-warn">
-          自定义执行顺序仅对「白名单」任务生效，点击表头模式标签可无损切换。
-        </span>
-      </div>
     </div>
 
     <template #footer>
-      <ElButton type="primary" size="small" @click="visible = false">完成</ElButton>
+      <div class="blth-mm__footer">
+        <span class="blth-mm__footer-tip">
+          提示：点击任意行的 #序号
+          可直接输入目标排名跳转；点击列头「白名单/黑名单」标签可单独无损切换。
+        </span>
+        <ElButton type="primary" size="small" @click="visible = false">完成</ElButton>
+      </div>
     </template>
   </ElDialog>
 </template>
@@ -498,39 +548,21 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
 .blth-mm {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.blth-mm__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.blth-mm__search {
-  flex: 1;
-  min-width: 220px;
-  max-width: 340px;
-}
-
-.blth-mm__toolbar-right {
-  display: flex;
   gap: 8px;
-  align-items: center;
 }
 
-.blth-mm__btn-icon {
-  margin-right: 4px;
-}
-
-.blth-mm__filters {
+.blth-mm__banner {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  background-color: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 6px;
 }
 
 .blth-mm__stats {
@@ -538,9 +570,61 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
   color: var(--el-text-color-secondary);
 }
 
+.blth-mm__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.blth-mm__search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.blth-mm__sortbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background-color: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+}
+
+.blth-mm__sortbar-left,
+.blth-mm__sortbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.blth-mm__sortbar-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.blth-mm__sortbar-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.blth-mm__warn-text {
+  font-size: 12px;
+  color: var(--el-color-warning);
+}
+
+.blth-mm__btn-icon {
+  margin-right: 3px;
+}
+
 .blth-mm__grid {
   display: grid;
-  grid-template-columns: 116px minmax(240px, 1fr) repeat(4, 80px);
+  grid-template-columns: 132px minmax(260px, 1fr) repeat(4, 92px);
   gap: 6px;
   align-items: center;
   padding: 0 12px;
@@ -560,14 +644,29 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
 
 .blth-mm__head-check {
   display: inline-flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
   cursor: pointer;
   user-select: none;
 }
 
-.blth-mm__mode-tag {
+.blth-mm__head-meta {
+  display: flex;
+  gap: 4px;
+  align-items: center;
   margin-top: 4px;
+}
+
+.blth-mm__head-count {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--el-text-color-secondary);
+}
+
+.blth-mm__mode-tag {
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
   cursor: pointer;
   transition: opacity 0.15s ease;
 }
@@ -578,7 +677,7 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
 
 .blth-mm__viewport {
   position: relative;
-  height: min(52vh, 440px);
+  height: clamp(360px, 60vh, 720px);
   overflow-y: auto;
   background-color: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
@@ -606,65 +705,58 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
   background-color: var(--el-fill-color-light);
 }
 
-.blth-mm__row--pinned {
-  background-color: var(--el-color-primary-light-9);
-}
-
 .blth-mm__col-rank {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   align-items: center;
 }
 
-.blth-mm__pin-btn {
-  width: 26px;
-  height: 26px;
-  padding: 0;
-}
-
 .blth-mm__rank-tag {
-  min-width: 34px;
+  min-width: 38px;
   cursor: pointer;
 }
 
 .blth-mm__rank-input {
-  width: 44px;
+  width: 46px;
 }
 
-.blth-mm__shift-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.blth-mm__rank-actions {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
 }
 
-.blth-mm__shift-btn {
+.blth-mm__mini-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 14px;
+  width: 21px;
+  height: 21px;
   padding: 0;
-  color: var(--el-text-color-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--el-text-color-regular);
   cursor: pointer;
-  background: transparent;
-  border: none;
-  border-radius: 3px;
+  background-color: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.blth-mm__shift-btn:disabled {
+.blth-mm__mini-btn:disabled {
   cursor: not-allowed;
-  opacity: 0.3;
+  opacity: 0.35;
 }
 
-.blth-mm__shift-btn:hover:not(:disabled) {
+.blth-mm__mini-btn:hover:not(:disabled) {
   color: var(--el-color-primary);
-  background-color: var(--el-fill-color);
+  border-color: var(--el-color-primary);
 }
 
-.blth-mm__rank-dash {
-  padding-left: 6px;
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
+.blth-mm__mini-btn--top {
+  font-weight: 500;
 }
 
 .blth-mm__col-anchor {
@@ -676,8 +768,8 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
 
 .blth-mm__avatar {
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   object-fit: cover;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 50%;
@@ -687,7 +779,7 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -709,21 +801,31 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
 
 .blth-mm__room-line {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   font-size: 11.5px;
 }
 
-.blth-mm__room-link {
+.blth-mm__ext-btn {
   display: inline-flex;
   gap: 3px;
   align-items: center;
-  color: var(--el-text-color-secondary);
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--el-text-color-regular);
   text-decoration: none;
+  background-color: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.blth-mm__room-link:hover {
+.blth-mm__ext-btn:hover {
   color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
 }
 
 .blth-mm__dim-text {
@@ -742,19 +844,21 @@ function handleSortChange(sortBy: MedalDefaultSortBy) {
   gap: 8px;
   align-items: center;
   justify-content: center;
-  height: 180px;
+  height: 240px;
   color: var(--el-text-color-secondary);
 }
 
-.blth-mm__hint {
+.blth-mm__footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
 
-.blth-mm__hint-warn {
-  color: var(--el-color-warning);
+.blth-mm__footer-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

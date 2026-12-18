@@ -23,6 +23,7 @@ export type IconName =
   | 'sub-branch'
   | 'external-link'
   | 'medal'
+  | 'user'
 
 withDefaults(
   defineProps<{
@@ -166,6 +167,10 @@ withDefaults(
     <template v-else-if="name === 'medal'">
       <circle cx="12" cy="9" r="5" />
       <path d="M8.5 13.5L7 22l5-2.5L17 22l-1.5-8.5" />
+    </template>
+    <template v-else-if="name === 'user'">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
     </template>
   </svg>
 </template>
