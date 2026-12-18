@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useModuleStore, useBiliStore, useUIStore } from '@/stores'
+import { useExtStore, type EmoticonSendMode } from '@/extensions/extStore'
 import { Edit, Delete, SemiSelect } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, ElTable, type TableInstance } from 'element-plus'
 import helpInfo from '@/library/help-info'
@@ -28,6 +29,14 @@ const TASK_LABELS: Record<MedalTaskKey, string> = {
 const moduleStore = useModuleStore()
 const biliStore = useBiliStore()
 const uiStore = useUIStore()
+const extStore = useExtStore()
+
+const emoticonMode = extStore.extConfig.emoticonMode
+const emoticonModeOptions: ReadonlyArray<{ label: string; value: EmoticonSendMode }> = [
+  { label: '优先表情包（失败回退文字）', value: 'prefer' },
+  { label: '仅表情包', value: 'only' },
+  { label: '仅文字弹幕', value: 'text' },
+]
 
 const medalTableMaxHeight = screen.height * 0.55
 const danmuTableMaxHeight = screen.height * 0.5
@@ -213,6 +222,20 @@ function handleRowClick(row: MedalInfoRow) {
     </el-row>
     <el-row>
       <el-space wrap :size="[8, 0]">
+        <el-icon color="var(--el-text-color-secondary)"><SemiSelect /></el-icon>
+        <el-text>弹幕模式</el-text>
+        <el-select v-model="emoticonMode.light" size="small" style="width: 205px">
+          <el-option
+            v-for="opt in emoticonModeOptions"
+            :key="opt.value"
+            :label="opt.label"
+            :value="opt.value"
+          />
+        </el-select>
+      </el-space>
+    </el-row>
+    <el-row>
+      <el-space wrap :size="[8, 0]">
         <el-switch
           v-model="config.medalTasks.light.isWhiteList"
           active-text="白名单"
@@ -293,6 +316,20 @@ function handleRowClick(row: MedalInfoRow) {
         </el-button>
         <Info :item="helpInfo.DailyTasks.LiveTasks.medalTasks.danmu" />
         <TaskStatus :status="status.medalTasks.danmu" @click="reset.medalTasks.danmu" />
+      </el-space>
+    </el-row>
+    <el-row>
+      <el-space wrap :size="[8, 0]">
+        <el-icon color="var(--el-text-color-secondary)"><SemiSelect /></el-icon>
+        <el-text>弹幕模式</el-text>
+        <el-select v-model="emoticonMode.danmu" size="small" style="width: 205px">
+          <el-option
+            v-for="opt in emoticonModeOptions"
+            :key="opt.value"
+            :label="opt.label"
+            :value="opt.value"
+          />
+        </el-select>
       </el-space>
     </el-row>
     <el-row>

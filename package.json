@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "run-p type-check \"build-minify {@}\" --",
+    "build:upstream": "run-p type-check build-minify:upstream",
     "build-minify": "run-s \"build-only {@}\" minify --",
+    "build-minify:upstream": "run-s build-only:upstream minify",
     "preview": "vite preview",
     "build-only": "vite build",
+    "build-only:upstream": "vite build --mode upstream",
     "type-check": "vue-tsc --build",
     "lint": "run-s -c lint:eslint lint:stylelint",
     "lint:eslint": "eslint . --fix --cache",

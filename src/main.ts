@@ -6,6 +6,7 @@ import { createPinia } from 'pinia'
 import 'element-plus/dist/index.css'
 import './assets/css/element-dark-css-vars.css'
 import { useCacheStore, useModuleStore } from './stores'
+import { useExtStore } from './extensions/extStore'
 import { dce, isTargetFrame } from './library/dom'
 import * as MyIconsVue from './components/icons'
 import './assets/css/base.css'
@@ -20,6 +21,7 @@ const pinia = createPinia()
 
 const cacheStore = useCacheStore(pinia)
 const moduleStore = useModuleStore(pinia)
+useExtStore(pinia)
 
 cacheStore.checkCurrentScriptType()
 logger.log('当前脚本的类型为', cacheStore.currentScriptType)

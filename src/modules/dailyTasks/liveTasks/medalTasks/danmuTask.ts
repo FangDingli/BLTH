@@ -5,6 +5,7 @@ import MedalModule from '@/modules/dailyTasks/liveTasks/medalTasks/MedalModule'
 import type { LiveData } from '@/library/bili-api/data'
 import { sleep } from '@/library/utils'
 import type { BatchExecutionResult, GroupedMedals, AfterExecutionAction } from './types'
+import { emoticonHelper } from '@/extensions/emoticon'
 
 class DanmuTask extends MedalModule {
   config = this.medalTasksConfig.danmu
@@ -154,7 +155,13 @@ class DanmuTask extends MedalModule {
       }
 
       const danmuText = this.config.danmuList[danmuIndexRef.value++ % this.config.danmuList.length]
-      if (await this.sendDanmu(medal, danmuText)) {
+      const sendResult = await emoticonHelper.sendForTask(
+        'danmu',
+        medal,
+        danmuText,
+        (fallbackText) => this.sendDanmu(medal, fallbackText),
+      )
+      if (sendResult) {
         hasSuccessfulDanmu = true
       } else {
         if (++failedCount > MedalModule.DANMU_RETRY_LIMIT) {
